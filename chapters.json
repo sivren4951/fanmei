@@ -1,0 +1,10 @@
+---
+layout: null
+permalink: /chapters.json
+---
+[
+{%- assign chapter_files = site.static_files | where_exp: "file", "file.path contains 'chapters/chapter-' and file.extname == '.txt'" | sort: "name" -%}
+{%- for file in chapter_files -%}
+{"number": {{ file.name | remove_first: "chapter-" | plus: 0 }}, "file": "chapters/{{ file.name }}{{ file.extname }}"}{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+]
