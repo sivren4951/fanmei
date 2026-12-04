@@ -15,8 +15,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // You only need to upload files named chapter-01.txt,
   // chapter-02.txt, chapter-03.txt, and so on.
 
-  const GITHUB_CHAPTERS_API =
-    "https://api.github.com/repos/sivren4951/fanmei/contents/chapters?ref=main";
+
 
   const chapters = {};
 
@@ -52,95 +51,43 @@ document.addEventListener("DOMContentLoaded", async () => {
   // -----------------------------------------------------
   // 03. AUTOMATIC CHAPTER LIST
   // -----------------------------------------------------
+async function loadChapterList() {
+  const response = await fetch("chapters.json", {
+    cache: "no-store"
+  });
 
-  function renderChapterList() {
-    if (!chapterSection) return;
-
-    const headingCount = $(".section-heading span", chapterSection);
-
-    const oldRows = $$(".chapter-row", chapterSection);
-    oldRows.forEach(row => row.remove());
-
-    const chapterNumbers = Object.keys(chapters)
-      .map(Number)
-      .sort((a, b) => a - b);
-
-    if (headingCount) {
-      headingCount.textContent =
-        `${String(chapterNumbers.length).padStart(2, "0")} chapters`;
-    }
-
-    chapterNumbers.forEach(number => {
-      const link = document.createElement("a");
-
-      link.className = "chapter-row";
-      link.href = "#reader";
-      link.dataset.chapter = String(number);
-
-      const chapterNumber = document.createElement("span");
-      chapterNumber.className = "chapter-number";
-      chapterNumber.textContent = String(number).padStart(2, "0");
-
-      const chapterName = document.createElement("span");
-      chapterName.textContent = chapters[number].title;
-
-      const arrow = document.createElement("span");
-      arrow.className = "chapter-arrow";
-      arrow.textContent = "→";
-
-      link.append(chapterNumber, chapterName, arrow);
-      chapterSection.appendChild(link);
-    });
+  if (!response.ok) {
+    throw new Error("Couldn't load chapters.json.");
   }
 
-  async function loadChapterList() {
-    const response = await fetch(GITHUB_CHAPTERS_API, {
-      headers: {
-        Accept: "application/vnd.github+json"
-      }
-    });
+  const chapterFiles = await response.json();
 
-    if (!response.ok) {
-      throw new Error("Couldn't retrieve the chapter list from GitHub.");
-    }
+  if (!Array.isArray(chapterFiles) || !chapterFiles.length) {
+    throw new Error("No chapter files were found.");
+  }
 
-    const files = await response.json();
+  chapterFiles
+    .sort((a, b) => Number(a.number) - Number(b.number))
+    .forEach(chapter => {
+      const number = Number(chapter.number);
 
-    const chapterFiles = files
-      .filter(file => {
-        return file.type === "file" &&
-          /^chapter-(\d+)\.txt$/i.test(file.name);
-      })
-      .map(file => {
-        const match = file.name.match(/^chapter-(\d+)\.txt$/i);
-
-        return {
-          number: Number(match[1]),
-          file: `chapters/${file.name}`
-        };
-      })
-      .sort((a, b) => a.number - b.number);
-
-    if (!chapterFiles.length) {
-      throw new Error("No chapter files were found.");
-    }
-
-    // Build the chapter list automatically.
-    chapterFiles.forEach(chapter => {
-      chapters[chapter.number] = {
-        title: `Chapter ${chapter.number}`,
+      chapters[number] = {
+        title: `Chapter ${number}`,
         file: chapter.file
       };
     });
 
-    renderChapterList();
-    updateChapterNavigation();
-
-    console.info(
-      `fanmei — found ${chapterFiles.length} chapters.`
-    );
+  if (!Object.keys(chapters).length) {
+    throw new Error("No valid chapters were found.");
   }
 
+  renderChapterList();
+  updateChapterNavigation();
+
+  console.info(
+    `fanmei — found ${Object.keys(chapters).length} chapters.`
+  );
+}
   // -----------------------------------------------------
   // 04. PAGE NAVIGATION
   // -----------------------------------------------------
